@@ -333,11 +333,27 @@ def load_press_history(path: Path) -> list[dict]:
 
 
 def save_press_history(path: Path, records: list[dict]) -> None:
-    """Persist bounded press history atomically via temp file + os.replace."""
-    trimmed = records[-MAX_HISTORY_RECORDS:]
+    """Persist bounded press history atomically via temp file + os.replace.
+
+    Prefers keeping resolved outcomes over older pending records when trimming
+    to MAX_HISTORY_RECORDS / MAX_HISTORY_BYTES so calibration data is not lost.
+    """
+    if len(records) > MAX_HISTORY_RECORDS:
+        resolved = [r for r in records if r.get("actual_played") in (0, 1)]
+        pending = [r for r in records if r.get("actual_played") not in (0, 1)]
+        keep_resolved = resolved[-MAX_HISTORY_RECORDS:]
+        remaining = MAX_HISTORY_RECORDS - len(keep_resolved)
+        keep_pending = pending[-remaining:] if remaining > 0 else []
+        trimmed = sorted(keep_resolved + keep_pending, key=lambda r: (r["gw"], r["player_id"]))
+    else:
+        trimmed = list(records)
     serialized = json.dumps(trimmed, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     while len(serialized) > MAX_HISTORY_BYTES and trimmed:
-        trimmed = trimmed[1:]
+        drop_idx = next(
+            (idx for idx, r in enumerate(trimmed) if r.get("actual_played") not in (0, 1)),
+            0,
+        )
+        trimmed.pop(drop_idx)
         serialized = json.dumps(trimmed, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -370,11 +386,14 @@ def build_press_room(
         if rec["actual_played"] is not None:
             continue
         gw = rec["gw"]
-        if gw in finished_set and gw in live_by_gw:
+        if gw in finished_set and gw in live_by_gw and live_by_gw[gw]:
             stats = live_by_gw[gw].get(rec["player_id"])
             if isinstance(stats, dict):
                 minutes = _si(stats.get("minutes"), 0)
                 rec["actual_played"] = 1 if minutes > 0 else 0
+            else:
+                # Player absent from finished GW live feed did not feature.
+                rec["actual_played"] = 0
 
     # 2. Extract and classify active player press/team-news items from bootstrap-static.
     target_gw = next_gw if 1 <= next_gw <= 38 else (current_gw if 1 <= current_gw <= 38 else 1)
@@ -570,6 +589,7 @@ def build_press_room(
             "reliability_pct": reliability_pct,
             "honesty_pct": reliability_pct,
             "reliability_tier": cstat["reliability_tier"],
+            "verified_samples": int(cstat["verified_samples"]),
         })
 
     return {

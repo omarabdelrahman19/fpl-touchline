@@ -960,6 +960,7 @@
           ml_play_prob: clamp(Math.round(num(it.ml_play_prob, 50)), 1, 98),
           reliability_pct: clamp(Math.round(num(relRaw, 60)), 15, 98),
           reliability_tier: validTiers.has(it.reliability_tier) ? it.reliability_tier : 'Mixed',
+          verified_samples: Math.max(0, Math.round(num(it.verified_samples, 0))),
         };
       }),
     };
@@ -4240,8 +4241,12 @@
 
         const honesty = el('div', 'pr-honesty');
         const hHead = el('div', 'pr-honesty-head');
-        hHead.appendChild(el('span', 'pr-honesty-lbl num', item.club_name + ' · Reliability ' + item.reliability_pct + '%'));
-        hHead.appendChild(el('span', 'pr-tier num ' + tcls, item.reliability_tier));
+        const itemSamples = Math.max(0, Math.round(num(item.verified_samples, 0)));
+        const itemLbl = itemSamples > 0
+          ? item.club_name + ' · Reliability ' + item.reliability_pct + '% (' + itemSamples + ' resolved)'
+          : item.club_name + ' · Prior ' + item.reliability_pct + '% (0 resolved)';
+        hHead.appendChild(el('span', 'pr-honesty-lbl num', itemLbl));
+        hHead.appendChild(el('span', 'pr-tier num ' + tcls, itemSamples > 0 ? item.reliability_tier : 'Prior'));
         const meter = el('div', 'pr-meter');
         meter.setAttribute('role', 'progressbar');
         meter.setAttribute('aria-label', item.club_name + ' press reliability');
@@ -4296,9 +4301,13 @@
     // Club Press Reliability sidebar
     const mgrMeta = $('pr-mgr-meta');
     if (mgrMeta) {
-      mgrMeta.textContent = pr.clubs.length
-        ? pr.clubs.length + ' Clubs · Brier Score'
-        : 'Bayesian Priors';
+      if (!pr.clubs.length) {
+        mgrMeta.textContent = 'Bayesian Priors';
+      } else if (pr.verified_samples > 0) {
+        mgrMeta.textContent = pr.clubs.length + ' Clubs · ' + pr.verified_samples + ' resolved';
+      } else {
+        mgrMeta.textContent = pr.clubs.length + ' Clubs · Prior (0 resolved)';
+      }
     }
     const mgrList = $('pr-mgr-list');
     if (mgrList) {
@@ -4316,13 +4325,18 @@
             el('span', 'pr-club', c.team_short),
             el('strong', 'pr-mgr-name', c.club_name)
           );
-          const sub = el('span', 'micro num', c.verified_samples > 0 ? c.verified_samples + ' verified' : 'Bayesian prior');
+          const sub = el('span', 'micro num', c.verified_samples > 0
+            ? c.verified_samples + ' resolved GW outcome' + (c.verified_samples === 1 ? '' : 's')
+            : 'Uncalibrated prior (awaiting GW results)');
           const bar = el('div', 'pr-meter pr-meter-sm');
           const bFill = el('i', 'pr-meter-fill ' + tcls);
           setVar(bFill, '--pct', (clamp(c.reliability_pct, 0, 100) / 100).toFixed(3));
           bar.appendChild(bFill);
           info.append(nameLine, bar, sub);
-          const score = el('span', 'pr-tier num ' + tcls, 'Reliability ' + c.reliability_pct + '%');
+          const scoreLbl = c.verified_samples > 0
+            ? 'Reliability ' + c.reliability_pct + '%'
+            : 'Prior ' + c.reliability_pct + '% (0)';
+          const score = el('span', 'pr-tier num ' + tcls, scoreLbl);
           li.append(info, score);
           mFrag.appendChild(li);
         });
