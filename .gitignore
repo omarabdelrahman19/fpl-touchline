@@ -1,19 +1,52 @@
-# Local environment
-venv/
+# Secrets & local environment
 .env
+.env.*
+*.env
+.dev.vars
+.wrangler/
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
 
-# Data (raw/intermediate data stays local; export JSON is included for GitHub Pages)
+# Python environments, caches & build artifacts
+venv/
+.venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+*.egg-info/
+dist/
+build/
+
+# Data (raw/intermediate data stays local; static JSON snapshots stay tracked for GitHub Pages)
 /data/
 /web/data/*
-!/web/data/players_scouting.json
+!/web/data/fpl_live.json
+!/web/data/press_history.json
+*.parquet
+*.sqlite
+*.sqlite3
+*.db
+*.tmp
+*.bak
+*.log
 
 # Local recordings
 *.mp4
 
-# Python artefacts
-__pycache__/
-*.pyc
-.ipynb_checkpoints/
-
-# OS noise
+# OS & IDE noise
 .DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo

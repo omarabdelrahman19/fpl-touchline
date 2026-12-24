@@ -1,433 +1,730 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="booth">
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' https://resources.premierleague.com; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self'; connect-src 'self' https://fpl-squad-sync-v9r2.pages.dev; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="no-referrer">
-  <title>Football Twin — Tactical Style Scouting</title>
-  <link rel="stylesheet" href="styles.css">
-  <script src="viz.js" defer></script>
-  <script src="app.js" defer></script>
+  <title>FPL Touchline</title>
+  <link rel="stylesheet" href="styles.css?v=15">
+  <script src="viz.js?v=15" defer></script>
+  <script src="fpl_search.js?v=15" defer></script>
+  <script src="app.js?v=15" defer></script>
 </head>
-<body>
+<body class="club-DEFAULT" data-scene="0">
 
-  <!-- ===== Single-Row 52px Command Bar ===== -->
-  <header class="command-bar" role="banner">
+  <!-- Minimal boot veil (hidden immediately when fpl_live.json parses) -->
+  <div class="preloader" id="preloader" aria-hidden="true">
+    <div class="pre-inner">
+      <span class="pre-title">FPL Touchline</span>
+      <span class="pre-code num" id="pre-code">Loading FPL Touchline feed...</span>
+    </div>
+  </div>
+
+  <!-- Minimal Editorial Top Bar -->
+  <header class="topbar" id="topbar">
     <div class="brand">
-      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-        <circle class="bm-target" cx="11" cy="16" r="8" fill="none" stroke="currentColor" stroke-width="2.5"/>
-        <circle class="bm-twin" cx="21" cy="16" r="8" fill="none" stroke="currentColor" stroke-width="2.5"/>
-      </svg>
-      <span class="brand-name">FOOTBALL TWIN</span>
-    </div>
-
-    <!-- Instant Search + Compact Inline Presets inside Dropdown -->
-    <div class="search" role="search" id="search-wrap">
-      <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/>
-        <path d="M16 16l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-      </svg>
-      <input id="search-input" type="search" placeholder="Search player, team or role…" autocomplete="off" spellcheck="false"
-             role="combobox" aria-expanded="false" aria-controls="search-results" aria-label="Search players">
-      <kbd class="kbd" aria-hidden="true">/</kbd>
-
-      <div class="search-dropdown" id="search-dropdown" hidden>
-        <div class="presets-bar" id="presets-bar">
-          <span class="micro presets-label">Presets</span>
-          <div class="presets" id="preset-chips" aria-label="Quick scouting presets"></div>
-        </div>
-        <ul id="search-results" class="search-results" role="listbox"></ul>
+      <span class="brand-dot" aria-hidden="true"></span>
+      <div class="brand-copy">
+        <span class="brand-name" id="brand-name">FPL Touchline</span>
+        <span class="brand-tag" id="brand-tag">Squads, L5 &amp; budget moves</span>
       </div>
     </div>
 
-    <!-- Filters Popover Anchor -->
-    <div class="pop-anchor" id="filters-anchor">
-      <button id="filters-btn" class="btn-ghost" type="button" aria-expanded="false" aria-controls="filters-popover">
-        <svg class="btn-ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M6 10h8M8.5 15h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-        <span id="filters-btn-label">Filters</span>
+    <nav class="topnav" id="topnav" aria-label="Primary navigation">
+      <button type="button" class="nav-btn is-active" data-go="0" aria-current="true">Overview</button>
+      <button type="button" class="nav-btn" data-go="1">Captains</button>
+      <button type="button" class="nav-btn" data-go="2">Market</button>
+      <button type="button" class="nav-btn" data-go="3">Compare</button>
+      <button type="button" class="nav-btn" data-go="4">Players</button>
+      <button type="button" class="nav-btn" data-go="5">My Squad</button>
+      <button type="button" class="nav-btn" data-go="6">Press Room</button>
+    </nav>
+
+    <div class="tb-actions">
+      <button type="button" class="tb-btn tb-press" id="open-press" data-go="6" aria-label="Open Press Room">Press</button>
+      <button type="button" class="tb-btn tb-theme" id="theme-toggle" aria-pressed="false" aria-label="Switch to dark mode">Dark</button>
+      <button type="button" class="tb-search" id="open-search" aria-haspopup="dialog" aria-controls="sheet" aria-label="Search players">
+        <span class="mag" aria-hidden="true"></span>
+        <span class="tb-search-txt">Search players...</span>
+        <kbd class="kbd">/</kbd>
       </button>
-
-      <div class="popover filters-popover" id="filters-popover" role="dialog" aria-label="Scouting filters" hidden>
-        <div class="pop-head">
-          <span class="micro">Scouting Filters</span>
-          <button class="link-btn" id="filters-reset" type="button" disabled>Reset Filters</button>
-        </div>
-
-        <div class="pop-field">
-          <span class="micro">Similarity Scope</span>
-          <div class="scope-toggle" role="radiogroup" aria-label="Similarity scope" id="scope-toggle">
-            <button type="button" role="radio" aria-checked="true" class="scope-btn is-active" data-scope="pos">Same Position</button>
-            <button type="button" role="radio" aria-checked="false" class="scope-btn" data-scope="all">All Outfield</button>
-          </div>
-        </div>
-
-        <div class="pop-field">
-          <span class="micro">Position Bucket</span>
-          <div class="filter-group" role="group" aria-label="Position group filter" id="position-pills">
-            <button class="pill is-active" type="button" data-pos="ALL" aria-pressed="true">ALL</button>
-            <button class="pill" type="button" data-pos="CB" aria-pressed="false">CB</button>
-            <button class="pill" type="button" data-pos="FB" aria-pressed="false">FB</button>
-            <button class="pill" type="button" data-pos="DM/CM" aria-pressed="false">DM/CM</button>
-            <button class="pill" type="button" data-pos="AM/W" aria-pressed="false">AM/W</button>
-            <button class="pill" type="button" data-pos="ST" aria-pressed="false">ST</button>
-          </div>
-        </div>
-
-        <div class="pop-field">
-          <span class="micro">Minimum Minutes</span>
-          <div class="filter-group" role="group" aria-label="Minimum minutes played" id="minutes-pills">
-            <button class="pill" type="button" data-min="180" aria-pressed="false">180+</button>
-            <button class="pill is-active" type="button" data-min="270" aria-pressed="true">270+</button>
-            <button class="pill" type="button" data-min="360" aria-pressed="false">360+</button>
-            <button class="pill" type="button" data-min="450" aria-pressed="false">450+</button>
-            <button class="pill" type="button" data-min="900" aria-pressed="false">900+</button>
-          </div>
-        </div>
-
-        <div class="pop-grid">
-          <label class="pop-field">
-            <span class="micro">Competition</span>
-            <select id="competition-filter" aria-label="Competition filter">
-              <option value="ALL">All Competitions</option>
-            </select>
-          </label>
-          <label class="pop-field">
-            <span class="micro">Archetype</span>
-            <select id="archetype-filter" aria-label="Archetype filter">
-              <option value="ALL">All Archetypes</option>
-            </select>
-          </label>
-        </div>
-      </div>
-    </div>
-
-    <!-- Weights Popover Anchor (offset right so left Twins rail stays visible while dragging) -->
-    <div class="pop-anchor" id="weights-anchor">
-      <button id="weights-btn" class="btn-ghost" type="button" aria-expanded="false" aria-controls="weights-popover">
-        <svg class="btn-ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="6" r="1.8" fill="currentColor"/><circle cx="13" cy="10" r="1.8" fill="currentColor"/><circle cx="7" cy="14" r="1.8" fill="currentColor"/></svg>
-        <span>Weights</span>
-        <span class="ind-dot" id="weights-dot" hidden aria-label="Custom weights active"></span>
-      </button>
-
-      <div class="popover weights-popover" id="weights-popover" role="dialog" aria-label="Scouting Lab tactical weights" hidden>
-        <div class="pop-head">
-          <span class="micro">Scouting Lab · Pillar Weights</span>
-          <button class="link-btn" id="lab-reset" type="button" disabled>Reset</button>
-        </div>
-        <label class="slider-row">
-          <span class="slider-name">Possession</span>
-          <input type="range" id="w-possession" min="0.5" max="2" step="0.05" value="1" aria-label="Possession weight">
-          <output class="num" id="wo-possession" for="w-possession">1.00×</output>
-        </label>
-        <label class="slider-row">
-          <span class="slider-name">Attacking</span>
-          <input type="range" id="w-attacking" min="0.5" max="2" step="0.05" value="1" aria-label="Attacking weight">
-          <output class="num" id="wo-attacking" for="w-attacking">1.00×</output>
-        </label>
-        <label class="slider-row">
-          <span class="slider-name">Defending</span>
-          <input type="range" id="w-defending" min="0.5" max="2" step="0.05" value="1" aria-label="Defending weight">
-          <output class="num" id="wo-defending" for="w-defending">1.00×</output>
-        </label>
-        <p class="pop-hint muted">Drag sliders to re-score and FLIP-reorder Twins live.</p>
-      </div>
-    </div>
-
-    <!-- Raw / PAdj Segmented Toggle -->
-    <span class="seg bar-seg" id="padj-toggle" role="group" aria-label="Raw or possession-adjusted defensive metrics">
-      <button type="button" class="seg-btn is-active" data-padj="0" aria-pressed="true">Raw</button>
-      <button type="button" class="seg-btn" data-padj="1" aria-pressed="false">PAdj</button>
-    </span>
-
-    <!-- Right-Aligned High-Frequency Utilities -->
-    <div class="bar-actions">
-      <button id="open-shortlist" class="btn-ghost" type="button" aria-haspopup="dialog" title="Saved shortlist (S to bookmark)">
-        <span aria-hidden="true">★</span>
-        <span>Shortlist</span>
-        <span class="count-badge num" id="shortlist-count">0</span>
-      </button>
-
-      <button id="open-method" class="btn-ghost" type="button" aria-haspopup="dialog">Methodology</button>
-
-      <span class="seg bar-seg" id="theme-toggle" role="group" aria-label="Color theme">
-        <button type="button" class="seg-btn is-active" data-theme-val="booth" aria-pressed="true">Booth</button>
-        <button type="button" class="seg-btn" data-theme-val="paper" aria-pressed="false">Paper</button>
-      </span>
     </div>
   </header>
 
-  <!-- ===== Split Workbench: Recessed "Explore" Rail vs. Elevated "Read" Workspace ===== -->
-  <main class="workbench" id="dashboard" data-state="loading">
+  <!-- Main Workspace Container (single active view mounted, display:none on inactive) -->
+  <main class="stage" id="stage">
 
-    <!-- Left Recessed "Explore" Scouting Rail -->
-    <aside class="rail" aria-label="Top 5 tactical twins">
-      <div class="rail-head">
-        <h2 class="micro" id="twins-title">Top 5 Tactical Twins</h2>
-        <span class="micro scope-label" id="scope-label">Same Position</span>
+    <!-- VIEW 1 — OVERVIEW -->
+    <section class="scene scene-spot is-active" id="scene-0" aria-label="Player Overview">
+      <div class="spot-grid">
+        <div class="spot-hud spot-left">
+          <p class="kicker" id="sp-kicker">—</p>
+          <h1 class="spot-title">
+            <span class="t-first" id="sp-first">—</span>
+            <span class="t-mask"><span class="t-last" id="sp-last">Loading</span></span>
+          </h1>
+          <p class="spot-role" id="sp-role"></p>
+          <div class="odo-row" id="sp-kpis"></div>
+          <div class="status-row">
+            <div class="status-col">
+              <span class="stamp" id="sp-stamp">—</span>
+              <span class="eq-avg num" id="sp-eqavg"></span>
+            </div>
+            <div class="eq" id="sp-eq" role="img" aria-label="Last 5 gameweeks minutes"></div>
+          </div>
+          <div class="duty-row" id="sp-duties"></div>
+          <p class="news-line" id="sp-news" hidden></p>
+          <div class="spot-actions">
+            <button type="button" class="btn btn-primary" id="sp-watch" aria-pressed="false">+ Watchlist</button>
+            <button type="button" class="btn btn-secondary" id="sp-duel">Compare</button>
+          </div>
+        </div>
+
+        <div class="spot-figure" id="sp-figure">
+          <span class="fig-watermark" id="sp-wm" aria-hidden="true">PL</span>
+          <div class="fig-body"><span class="photo-box fig-photo" id="sp-photo"></span></div>
+        </div>
+
+        <div class="spot-hud spot-right">
+          <div class="ribbon-head">
+            <span class="micro">Next 5 Fixtures</span>
+            <span class="micro num" id="sp-fdravg">Avg FDR —</span>
+          </div>
+          <div class="ribbon" id="sp-ribbon" role="group" aria-label="Next 5 fixtures"></div>
+          <div class="lens" id="sp-lens" aria-live="polite"></div>
+        </div>
       </div>
-      <ol class="twin-list" id="twin-list"></ol>
-      <p class="empty-note" id="twins-empty" hidden>No twins available for the current filters.</p>
-    </aside>
 
-    <!-- Right Elevated "Read" Workspace -->
-    <div class="workspace" id="workspace">
-
-      <!-- Player Dossier Header -->
-      <section class="dossier" id="dossier" aria-live="polite" aria-label="Player dossier">
-        <div class="dossier-id">
-          <div class="dossier-tags">
-            <span class="chip chip-pos" id="target-pos">—</span>
-            <span class="badge badge-archetype" id="target-archetype">Tactical archetype</span>
-            <span class="badge badge-warn" id="target-small" hidden>Small Sample</span>
-            <div class="dossier-actions">
-              <button class="btn-ghost btn-bookmark" id="bookmark-btn" type="button" aria-pressed="false" title="Save to shortlist (S)">
-                <span class="bm-icon" aria-hidden="true">☆</span><span class="bm-label">Save</span>
-              </button>
-              <button id="export-csv" class="btn-export" type="button" title="Export target and top 5 twins to CSV">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <span>Export Brief (CSV)</span>
-              </button>
-            </div>
+      <div class="dock" id="sp-dock">
+        <div class="dock-head">
+          <span class="section-sub">Transfer Replacements</span>
+          <div class="seg seg-sm" id="repl-seg" role="group" aria-label="Replacement mode">
+            <button type="button" class="seg-btn is-on" data-rmode="similar" aria-pressed="true">Similar</button>
+            <button type="button" class="seg-btn" data-rmode="cheaper" aria-pressed="false">Cheaper</button>
           </div>
-          <h1 class="target-name" id="target-name">Select a player</h1>
-          <p class="target-team" id="target-team">Press <kbd class="kbd">/</kbd> to search</p>
-          <dl class="meta-row">
-            <div><dt class="micro">Minutes</dt><dd class="num" id="target-minutes">—</dd></div>
-            <div><dt class="micro">Matches</dt><dd class="num" id="target-matches">—</dd></div>
-            <div><dt class="micro">Position</dt><dd id="target-role">—</dd></div>
-            <div><dt class="micro">npxG / Shot</dt><dd class="num" id="target-npxgps">—</dd></div>
-          </dl>
-          <p class="target-comps micro" id="target-comps"></p>
+          <span class="micro dim dock-hint">Click: Compare · Double-click: Overview</span>
+        </div>
+        <ol class="strip" id="sp-strip"></ol>
+      </div>
+    </section>
+
+    <!-- VIEW 2 — CAPTAINS -->
+    <section class="scene scene-cap" id="scene-1" aria-label="Captaincy Projections">
+      <header class="scene-head">
+        <div>
+          <p class="kicker">Gameweek <span class="num" id="cap-gw">—</span> · Expected Points Model</p>
+          <h2 class="scene-title">Captaincy Projections</h2>
+        </div>
+        <div class="cap-head-ctrl">
+          <div class="seg seg-wide" id="cap-view-tabs" role="tablist" aria-label="Captaincy views">
+            <button type="button" class="seg-btn is-on" role="tab" data-cap-view="xp" aria-selected="true">Projected xP</button>
+            <button type="button" class="seg-btn" role="tab" data-cap-view="diff" aria-selected="false">Differentials (&lt;15%)</button>
+            <button type="button" class="seg-btn" role="tab" data-cap-view="matchups" aria-selected="false">Fixture Targets</button>
+            <button type="button" class="seg-btn" role="tab" data-cap-view="longterm" aria-selected="false">5-GW Outlook</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Tabs 1 & 2: Projected xP / Differentials (<15%) -->
+      <div class="cap-grid" id="cap-view-ranked">
+        <div class="cap-stage" id="cap-stage">
+          <div class="target" id="cap-target">
+            <span class="photo-box cap-photo" id="cap-photo"></span>
+          </div>
+          <div class="cap-info">
+            <p class="kicker" id="cap-tag">#1 Projected xP</p>
+            <h3 class="cap-name" id="cap-name">—</h3>
+            <p class="cap-meta num" id="cap-meta"></p>
+            <div class="cap-badges" id="cap-badges"></div>
+            <div class="cap-score-row">
+              <div class="score-arc" id="cap-arc">
+                <span class="arc-val num" id="cap-arc-val">—</span>
+              </div>
+              <div class="cap-xp-meta">
+                <span class="micro">Projected xP</span>
+                <span class="cap-xp-sub num" id="cap-mult-lbl">Matchup Mult — · xMin —</span>
+              </div>
+            </div>
+            <ol class="verdict" id="cap-reasons"></ol>
+          </div>
         </div>
 
-        <div class="pillars" id="pillars" aria-label="Pillar index scores out of 99">
-          <div class="pillar" data-key="possession_index">
-            <span class="micro">Possession</span>
-            <span class="pillar-line"><span class="pillar-val num">—</span><span class="pillar-of micro">/99</span><span class="pillar-twin num"></span></span>
-            <span class="pillar-bar"><span class="pillar-fill"></span><span class="pillar-fill pillar-fill-twin"></span></span>
+        <div class="cap-side">
+          <div class="cap-panel">
+            <div class="list-head">
+              <span class="section-sub" id="cap-list-title">Top 10 Projected xP</span>
+              <button type="button" class="btn btn-primary btn-sm" data-cap-duel="stage">Compare (#1 vs Selected)</button>
+            </div>
+            <ol class="cap-rows" id="cap-rows"></ol>
           </div>
-          <div class="pillar" data-key="attacking_index">
-            <span class="micro">Attacking</span>
-            <span class="pillar-line"><span class="pillar-val num">—</span><span class="pillar-of micro">/99</span><span class="pillar-twin num"></span></span>
-            <span class="pillar-bar"><span class="pillar-fill"></span><span class="pillar-fill pillar-fill-twin"></span></span>
+        </div>
+      </div>
+
+      <!-- Tab 3: Fixture Targets -->
+      <div class="cap-matchups is-hidden" id="cap-view-matchups" hidden>
+        <div class="mu-bar">
+          <div class="seg seg-sm" id="cap-matchup-pills" role="group" aria-label="Target matchup position">
+            <button type="button" class="seg-btn is-on" data-matchup-pos="vs_fwd" aria-pressed="true">vs FWD</button>
+            <button type="button" class="seg-btn" data-matchup-pos="vs_mid" aria-pressed="false">vs MID</button>
+            <button type="button" class="seg-btn" data-matchup-pos="vs_set_piece" aria-pressed="false">Set-Pieces / DEF</button>
           </div>
-          <div class="pillar" data-key="defending_index">
-            <span class="micro" id="pillar-def-label">Defending</span>
-            <span class="pillar-line"><span class="pillar-val num">—</span><span class="pillar-of micro">/99</span><span class="pillar-twin num"></span></span>
-            <span class="pillar-bar"><span class="pillar-fill"></span><span class="pillar-fill pillar-fill-twin"></span></span>
+          <span class="micro dim">Opponent Leakiness by Position · Season + Last 6 GWs xGC/90</span>
+        </div>
+        <div class="mu-grid" id="cap-matchup-grid"></div>
+      </div>
+
+      <!-- Tab 4: 5-GW Outlook -->
+      <div class="cap-lt is-hidden" id="cap-view-longterm" hidden>
+        <div class="live-panel">
+          <div class="lp-head">
+            <h3 class="lp-title">5-GW Projected xP Leaderboard</h3>
+            <span class="micro" id="lt-gws-lbl">Top 10 Single Holds · Next 5 GWs</span>
           </div>
+          <ol class="lt-list" id="lt-holders"></ol>
+        </div>
+
+        <div class="live-panel">
+          <div class="lp-head">
+            <h3 class="lp-title">Top 5 Captaincy Rotation Pairs</h3>
+            <span class="micro">Optimal 2-Player Armband Split · Total 5-GW xP</span>
+          </div>
+          <ol class="lt-pairs" id="lt-pairs"></ol>
+        </div>
+
+        <div class="live-panel">
+          <div class="lp-head">
+            <h3 class="lp-title">5-GW Best Captain Matrix</h3>
+            <span class="micro">Top 3 Projected xP Picks Per Gameweek</span>
+          </div>
+          <div class="lt-matrix" id="lt-matrix"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3 — MARKET -->
+    <section class="scene scene-market" id="scene-2" aria-label="Price Change Watch and Fixture Ticker">
+      <header class="scene-head">
+        <div>
+          <p class="kicker num" id="mk-meta">GW Net Transfers</p>
+          <h2 class="scene-title">Price Change Watch</h2>
+        </div>
+        <div class="mk-head-ctrl">
+          <div class="seg seg-sm" id="mk-view-seg" role="group" aria-label="Market view">
+            <button type="button" class="seg-btn is-on" data-mview="radar" aria-pressed="true">Price Change Watch</button>
+            <button type="button" class="seg-btn" data-mview="ticker" aria-pressed="false">Fixture Difficulty Ticker</button>
+          </div>
+          <div class="seg seg-sm market-tabs" id="market-tabs" role="group" aria-label="Market side">
+            <button type="button" class="seg-btn is-on" data-mtab="risers" aria-pressed="true">Risers</button>
+            <button type="button" class="seg-btn" data-mtab="fallers" aria-pressed="false">Fallers</button>
+          </div>
+        </div>
+      </header>
+
+      <div id="mk-radar-wrap">
+        <div class="alert-strip" id="mk-my-alerts" hidden></div>
+
+        <div class="market-floor" id="market-floor" data-tab="risers">
+          <div class="wing wing-rise">
+            <div class="wing-head"><span class="wdot" aria-hidden="true"></span><h3>Top Risers</h3><span class="micro">Net transfers in</span></div>
+            <ol class="mk-list" id="mk-risers"></ol>
+          </div>
+
+          <div class="ghost" id="mk-ghost" aria-live="polite">
+            <span class="photo-box ghost-photo" id="gh-photo"></span>
+            <div class="ghost-info">
+              <p class="kicker" id="gh-kicker">Select or hover a player</p>
+              <h3 class="ghost-name" id="gh-name">—</h3>
+              <div class="ghost-counter"><strong class="num" id="gh-net">0</strong><span class="micro">net transfers this GW</span></div>
+              <div class="ghost-stats num" id="gh-stats"></div>
+              <div class="ghost-fix" id="gh-fix"></div>
+            </div>
+          </div>
+
+          <div class="wing wing-fall">
+            <div class="wing-head"><span class="wdot" aria-hidden="true"></span><h3>Top Fallers</h3><span class="micro">Net transfers out</span></div>
+            <ol class="mk-list" id="mk-fallers"></ol>
+          </div>
+        </div>
+      </div>
+
+      <!-- 20-Club 6-GW Fixture Difficulty Ticker -->
+      <div class="tk-wrap" id="mk-ticker-wrap" hidden>
+        <div class="alert-strip" id="tk-alerts"></div>
+        <div class="tk-bar">
+          <span class="micro" id="tk-meta">All 20 Clubs · Next 6 GWs</span>
+          <div class="seg seg-sm" id="tk-sort-seg" role="group" aria-label="Sort fixture ticker">
+            <button type="button" class="seg-btn is-on" data-tksort="fdr" aria-pressed="true">Easiest 6 GWs</button>
+            <button type="button" class="seg-btn" data-tksort="attack" aria-pressed="false">Attack Ease</button>
+            <button type="button" class="seg-btn" data-tksort="swing" aria-pressed="false">Best Swing</button>
+          </div>
+        </div>
+        <div class="tk-table-scroll">
+          <table class="tk-table" id="tk-table">
+            <thead id="tk-thead"></thead>
+            <tbody id="tk-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4 — COMPARE -->
+    <section class="scene scene-duel" id="scene-3" aria-label="Head-to-Head Comparison">
+      <header class="scene-head">
+        <div>
+          <p class="kicker" id="duel-source">Player Comparison</p>
+          <h2 class="scene-title">Head-to-Head</h2>
+        </div>
+        <div class="duel-presets" role="group" aria-label="Comparison presets">
+          <button type="button" class="chip" id="duel-p-spot">Active vs #1 Replacement</button>
+          <button type="button" class="chip" id="duel-p-cap">Captain #1 vs #2</button>
+          <button type="button" class="chip" id="duel-p-mkt">Top Riser vs Top Faller</button>
+        </div>
+      </header>
+
+      <div class="duel-arena" id="duel-arena">
+        <div class="fighter fighter-a" id="duel-a">
+          <span class="fighter-tag micro">Player A</span>
+          <div class="fighter-fig"><span class="photo-box fighter-photo" id="duel-a-photo"></span></div>
+          <h3 class="fighter-name" id="duel-a-name">—</h3>
+          <p class="fighter-meta num" id="duel-a-meta"></p>
+          <span class="stamp stamp-sm" id="duel-a-stamp">—</span>
+          <div class="fx-strip" id="duel-a-fix"></div>
+          <div class="chip-row" id="duel-a-chips"></div>
+        </div>
+
+        <div class="duel-core">
+          <div class="tug" id="duel-tug"></div>
+          <div class="duel-radar" id="duel-radar"></div>
+          <div class="duel-legend"><span class="leg leg-a" id="leg-a">A</span><span class="leg leg-b" id="leg-b">B</span></div>
+          <div class="duel-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="duel-swap">Swap Sides</button>
+            <button type="button" class="btn btn-primary btn-sm" id="duel-promote">Open Player B in Overview</button>
+          </div>
+        </div>
+
+        <div class="fighter fighter-b" id="duel-b">
+          <span class="fighter-tag micro">Player B</span>
+          <div class="fighter-fig"><span class="photo-box fighter-photo" id="duel-b-photo"></span></div>
+          <h3 class="fighter-name" id="duel-b-name">—</h3>
+          <p class="fighter-meta num" id="duel-b-meta"></p>
+          <span class="stamp stamp-sm" id="duel-b-stamp">—</span>
+          <div class="fx-strip" id="duel-b-fix"></div>
+          <div class="chip-row" id="duel-b-chips"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5 — PLAYERS (FULL DATABASE & ANALYSIS) -->
+    <section class="scene scene-uni" id="scene-4" aria-label="Player Database and Analysis">
+      <header class="scene-head">
+        <div>
+          <p class="kicker" id="lab-player">Premier League Squads</p>
+          <h2 class="scene-title">Player Database</h2>
+        </div>
+        <div class="uni-controls">
+          <div class="seg seg-sm" id="lab-seg" role="group" aria-label="Players view">
+            <button type="button" class="seg-btn is-on" data-lab="table" aria-pressed="true">Database</button>
+            <button type="button" class="seg-btn" data-lab="per90" aria-pressed="false">Per-90 Stats</button>
+            <button type="button" class="seg-btn" data-lab="radar" aria-pressed="false">Attribute Radar</button>
+            <button type="button" class="seg-btn" data-lab="universe" aria-pressed="false">Position Map</button>
+          </div>
+          <div class="seg seg-sm" id="uni-dim-seg" role="group" aria-label="Map projection" hidden>
+            <button type="button" class="seg-btn" data-dim="2d" aria-pressed="false">2D</button>
+            <button type="button" class="seg-btn is-on" data-dim="3d" aria-pressed="true">Isometric</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="lab" id="lab" data-mode="table">
+        <div class="lab-pane pane-table" id="lab-table-pane">
+          <div class="db-toolbar">
+            <input type="search" id="db-search" class="sqb-input db-input" autocomplete="off" spellcheck="false" aria-label="Filter player database" placeholder="Search player or club...">
+            <div class="seg seg-sm" id="db-pos" role="group" aria-label="Database position filter">
+              <button type="button" class="seg-btn is-on" data-dbpos="ALL" aria-pressed="true">ALL</button>
+              <button type="button" class="seg-btn" data-dbpos="GKP" aria-pressed="false">GKP</button>
+              <button type="button" class="seg-btn" data-dbpos="DEF" aria-pressed="false">DEF</button>
+              <button type="button" class="seg-btn" data-dbpos="MID" aria-pressed="false">MID</button>
+              <button type="button" class="seg-btn" data-dbpos="FWD" aria-pressed="false">FWD</button>
+            </div>
+            <select id="db-club" class="select" aria-label="Database club filter">
+              <option value="ALL">All Clubs</option>
+            </select>
+            <select id="db-sort" class="select" aria-label="Sort players by">
+              <option value="pts">Sort: Total Pts</option>
+              <option value="xp">Sort: Projected xP</option>
+              <option value="form">Sort: Form</option>
+              <option value="price">Sort: Price</option>
+              <option value="tsb">Sort: TSB %</option>
+              <option value="xgi">Sort: xGI</option>
+              <option value="min">Sort: L5 Avg Min</option>
+            </select>
+            <span class="micro num db-count" id="db-count">—</span>
+          </div>
+          <div class="db-table-scroll">
+            <table class="db-table" id="db-table">
+              <thead>
+                <tr>
+                  <th>Player</th>
+                  <th class="num">Price</th>
+                  <th class="num">Pts</th>
+                  <th class="num">xP</th>
+                  <th class="num">Form</th>
+                  <th class="num">TSB%</th>
+                  <th class="num">xGI</th>
+                  <th class="num">L5 Min</th>
+                  <th>Status</th>
+                  <th>Next 3</th>
+                  <th>Compare</th>
+                </tr>
+              </thead>
+              <tbody id="db-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="lab-pane pane-universe" id="uni-host"></div>
+        <div class="lab-pane pane-radar">
+          <div class="lab-radar" id="lab-radar"></div>
+          <div class="lab-legend" id="lab-legend"></div>
+        </div>
+        <div class="lab-pane pane-per90" id="lab-per90"></div>
+      </div>
+      <p class="uni-hint micro">Click any player row or map node to open Overview · Use / to launch natural-language search</p>
+    </section>
+
+    <!-- VIEW 6 — MY SQUAD & EO -->
+    <section class="scene scene-live" id="scene-5" aria-label="My Squad and Effective Ownership">
+      <header class="scene-head">
+        <div>
+          <p class="kicker" id="live-kicker">Gameweek — · Live Points &amp; Effective Ownership</p>
+          <h2 class="scene-title">My Squad &amp; EO</h2>
+        </div>
+        <div class="live-head-acts">
+          <button type="button" class="btn btn-secondary btn-sm is-on" id="live-prov-toggle" aria-pressed="true">Include Provisional Bonus</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="live-edit-btn">Edit Squad</button>
+          <button type="button" class="btn btn-danger-quiet btn-sm" id="live-reset-btn">Clear Squad</button>
+        </div>
+      </header>
+
+      <!-- Import Team Utility Row -->
+      <section class="sq-import-bar" id="sq-fpl-bar" aria-label="Import team by FPL ID">
+        <div class="sq-fpl-row">
+          <input type="text" id="sq-fpl-id" class="sqb-input sq-fpl-input num" inputmode="numeric" maxlength="8" autocomplete="off" spellcheck="false" aria-label="FPL Team ID" placeholder="FPL Team ID (e.g. 123456)">
+          <button type="button" class="btn btn-primary sq-fpl-btn" id="sq-fpl-load">Load Squad</button>
+        </div>
+        <div class="sq-fpl-meta">
+          <span class="sq-fpl-note">Read-only sync · No password stored</span>
+          <span class="sq-fpl-status micro" id="sq-fpl-status" role="status" aria-live="polite" hidden></span>
         </div>
       </section>
 
-      <!-- Main Analysis Stage -->
-      <section class="stage" id="stage" aria-label="Scouting stage">
-        <div class="stage-head">
-          <div class="tabs" role="tablist" aria-label="Stage views" id="view-tabs" style="--i:0">
-            <button class="tab is-active" role="tab" type="button" aria-selected="true" data-view="report">Scouting Report</button>
-            <button class="tab" role="tab" type="button" aria-selected="false" data-view="radar">Radar</button>
-            <button class="tab" role="tab" type="button" aria-selected="false" data-view="pitch">Pitch Zones</button>
-            <button class="tab" role="tab" type="button" aria-selected="false" data-view="umap">UMAP Universe</button>
-            <span class="tab-indicator" aria-hidden="true"></span>
+      <!-- Endowed Progress Readiness Readout -->
+      <div class="sq-readiness" id="sq-readiness" aria-live="polite">
+        <div class="sq-ready-top">
+          <span class="sq-ready-lbl num" id="sq-ready-lbl">0 / 15 Players · Build or Load Squad</span>
+          <span class="sq-ready-pct num" id="sq-ready-pct">0%</span>
+        </div>
+        <div class="sq-prog-track" aria-hidden="true"><i class="sq-prog-fill" id="sq-prog-fill"></i></div>
+      </div>
+
+      <!-- A. Live GW Summary Strip -->
+      <div class="live-banner" id="live-banner">
+        <div class="lb-stat">
+          <span class="micro">My GW Score</span>
+          <strong class="lb-big num" id="live-my-score">—</strong>
+          <span class="micro dim" id="live-score-sub">Build or load a squad</span>
+        </div>
+        <div class="lb-stat">
+          <span class="micro">Safety Score (GW Avg)</span>
+          <strong class="lb-val num" id="live-safety">—</strong>
+          <span class="micro dim" id="live-high">Highest —</span>
+        </div>
+        <div class="lb-stat">
+          <span class="micro">Net vs Average</span>
+          <span class="arrow-pill num" id="live-arrow">NO SQUAD</span>
+          <span class="micro dim" id="live-autosubs">0 Auto-Subs Applied</span>
+        </div>
+      </div>
+
+      <!-- B. Squad Builder / Editor (shown when no squad or editing) -->
+      <div class="sq-builder" id="sq-builder" hidden>
+        <div class="sqb-head">
+          <div>
+            <p class="kicker">Squad Builder</p>
+            <h3 class="sqb-title">Select 15 Players (11 Starters + 4 Bench)</h3>
+            <p class="sqb-counts num" id="sqb-counts">GKP 0/2 · DEF 0/5 · MID 0/5 · FWD 0/3 · Total 0/15</p>
           </div>
-          <div class="legend" aria-label="Legend">
-            <span class="legend-item"><i class="dot dot-target"></i><span class="legend-name" id="legend-target">Target</span></span>
-            <span class="legend-item"><i class="dot dot-twin"></i><span class="legend-name" id="legend-twin">Twin</span><span class="score-big num" id="compare-score">—</span></span>
+          <div class="sqb-acts">
+            <button type="button" class="btn btn-primary btn-sm" id="sqb-template">Load Template Squad</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="sqb-done" hidden>Done Editing</button>
+          </div>
+        </div>
+        <div class="sqb-bar">
+          <input type="search" id="sqb-search" class="sqb-input" autocomplete="off" spellcheck="false" aria-label="Filter players for squad" placeholder="Filter by player name or club...">
+          <div class="seg seg-sm" id="sqb-pos" role="group" aria-label="Builder position filter">
+            <button type="button" class="seg-btn is-on" data-bpos="ALL" aria-pressed="true">ALL</button>
+            <button type="button" class="seg-btn" data-bpos="GKP" aria-pressed="false">GKP</button>
+            <button type="button" class="seg-btn" data-bpos="DEF" aria-pressed="false">DEF</button>
+            <button type="button" class="seg-btn" data-bpos="MID" aria-pressed="false">MID</button>
+            <button type="button" class="seg-btn" data-bpos="FWD" aria-pressed="false">FWD</button>
+          </div>
+        </div>
+        <ul class="sqb-list" id="sqb-list"></ul>
+      </div>
+
+      <!-- Main Squad Grid (Tactical Pitch + Bench Strip + Threat/Shield) -->
+      <div class="live-grid" id="live-main" hidden>
+        <div class="pitch-col">
+          <div class="tile-bar" id="tile-bar" hidden>
+            <div class="tb-sel-info">
+              <span class="tb-sel" id="tile-sel-name">—</span>
+              <span class="micro num" id="tile-eo">Global EO Proxy —</span>
+            </div>
+            <div class="tb-sel-acts">
+              <button type="button" class="btn btn-primary btn-sm" id="tb-cap">Set Captain</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="tb-vice">Set Vice</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="tb-swap">Swap</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="tb-spot">Overview</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="tb-rm">Replace</button>
+              <button type="button" class="btn btn-danger-quiet btn-sm" id="tb-del">Remove Player</button>
+            </div>
+          </div>
+          <p class="swap-hint" id="swap-hint" hidden>Select another squad player to swap slots, or click Cancel Swap.</p>
+          <div class="sq-pitch" id="sq-pitch" aria-label="Starting eleven tactical pitch"></div>
+          <div class="sq-bench-wrap">
+            <div class="bench-head">
+              <span class="micro">Bench (Auto-Sub Priority)</span>
+              <span class="micro dim">Click any player to captain, swap, replace, or remove</span>
+            </div>
+            <div class="sq-bench" id="sq-bench" aria-label="Four-slot bench strip"></div>
           </div>
         </div>
 
-        <div class="stage-body" id="stage-body" data-view="report">
-
-          <!-- Head-to-head report -->
-          <section class="panel report-panel" id="report-panel">
-            <div class="panel-title micro">Head-to-head · percentile vs position group <span class="muted" id="report-note">· hover a row to highlight its radar axis</span></div>
-            <div class="report-scroll">
-              <table class="report" id="report-table">
-                <thead>
-                  <tr>
-                    <th scope="col" class="col-metric">Metric</th>
-                    <th scope="col" class="col-val"><span class="th-dot th-target"></span><span id="th-target">Target</span></th>
-                    <th scope="col" class="col-bars">Percentile (0–99)</th>
-                    <th scope="col" class="col-val"><span class="th-dot th-twin"></span><span id="th-twin">Twin</span></th>
-                    <th scope="col" class="col-delta">Δ</th>
-                  </tr>
-                </thead>
-                <tbody id="report-body"></tbody>
-              </table>
+        <!-- C. Suggested Best XI & Threat vs Shield Ownership Leverage (Global EO Proxy) -->
+        <div class="radar-col">
+          <div class="live-panel best-xi-panel" id="best-xi-panel">
+            <div class="lp-head">
+              <h3 class="lp-title">Best XI · Last 5 GWs</h3>
+              <span class="bxi-form-badge num" id="bxi-formation">—</span>
             </div>
-          </section>
+            <div class="bxi-body" id="bxi-body"></div>
+          </div>
 
-          <!-- Radar -->
-          <figure class="panel radar-panel" id="radar-panel">
-            <figcaption class="panel-title micro">Percentile Radar <span class="muted">· vs position group</span></figcaption>
-            <div class="radar-wrap" id="radar-container"></div>
-          </figure>
-
-          <!-- Pitch zones -->
-          <figure class="panel pitch-panel" id="pitch-panel">
-            <figcaption class="panel-title micro">
-              <span>18-Zone Action Density <span class="muted">· hover or click a zone to inspect</span></span>
-              <span class="seg" id="pitch-modes" role="group" aria-label="Pitch heatmap mode">
-                <button type="button" class="seg-btn" data-mode="target" aria-pressed="false">Target</button>
-                <button type="button" class="seg-btn" data-mode="twin" aria-pressed="false">Twin</button>
-                <button type="button" class="seg-btn is-active" data-mode="both" aria-pressed="true">Side-by-Side</button>
-              </span>
-            </figcaption>
-            <div class="zone-readout" id="zone-readout" aria-live="polite">
-              <span class="zr-name" id="zr-name">Hover or click a zone</span>
-              <span class="zr-cell"><i class="dot dot-target"></i><span class="micro">Target</span><b class="num" id="zr-target">—</b></span>
-              <span class="zr-cell"><i class="dot dot-twin"></i><span class="micro">Twin</span><b class="num" id="zr-twin">—</b></span>
-              <span class="zr-cell"><span class="micro">Δ</span><b class="num" id="zr-delta">—</b></span>
+          <div class="live-panel">
+            <div class="lp-head">
+              <span class="wdot wdot-fall" aria-hidden="true"></span>
+              <h3 class="lp-title">Top 5 Threats</h3>
+              <span class="micro">Global EO Proxy (Official TSB%)</span>
             </div>
-            <div class="pitch-wrap" id="pitch-container"></div>
-          </figure>
+            <ul class="ts-list" id="live-threats"></ul>
+          </div>
 
-          <!-- UMAP -->
-          <figure class="panel umap-panel" id="umap-panel">
-            <figcaption class="panel-title micro">Style Universe <span class="muted">· 2D cosine UMAP tactical projection · scroll to zoom, drag to pan</span></figcaption>
-            <div class="umap-wrap" id="umap-container">
-              <canvas id="umap-canvas" aria-label="UMAP style universe of outfield players" role="img"></canvas>
-
-              <div class="umap-hud-top" role="toolbar" aria-label="Style Universe map controls">
-                <div class="umap-hud-group">
-                  <span class="umap-hud-label micro">Color</span>
-                  <span class="seg umap-seg" id="umap-color-mode" role="group" aria-label="Dot color mode">
-                    <button type="button" class="seg-btn is-active" data-color="position" aria-pressed="true">Position</button>
-                    <button type="button" class="seg-btn" data-color="archetype" aria-pressed="false">Archetype</button>
-                  </span>
-                </div>
-
-                <button type="button" class="umap-btn" id="umap-dim-field" aria-pressed="false" title="Dim background field players to isolate Target and Twins">Dim Field</button>
-
-                <div class="umap-hud-group">
-                  <button type="button" class="umap-btn" id="umap-focus-target" title="Fly camera to Target and Twins">Focus Target</button>
-                  <button type="button" class="umap-btn" id="umap-reset" title="Reset full map view">Reset View</button>
-                  <button class="umap-btn umap-btn-icon num" type="button" id="umap-zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
-                  <button class="umap-btn umap-btn-icon num" type="button" id="umap-zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
-                </div>
-              </div>
-
-              <div class="umap-legend" id="umap-legend" aria-label="Map color legend"></div>
-
-              <div class="tooltip umap-hover-card" id="umap-tooltip" role="tooltip" hidden>
-                <div class="uhc-top">
-                  <strong class="tt-name"></strong>
-                  <span class="tt-badge num"></span>
-                </div>
-                <span class="tt-arch"></span>
-                <span class="tt-meta num"></span>
-              </div>
+          <div class="live-panel">
+            <div class="lp-head">
+              <span class="wdot wdot-rise" aria-hidden="true"></span>
+              <h3 class="lp-title">Top 5 Shields</h3>
+              <span class="micro">Global EO Proxy · Rank Leverage</span>
             </div>
-          </figure>
+            <ul class="ts-list" id="live-shields"></ul>
+          </div>
         </div>
-      </section>
+      </div>
 
-      <footer class="site-footer">
-        <span>Data: StatsBomb Open Data</span>
-        <span class="sep">·</span>
-        <span>Shortcuts: <kbd class="kbd">/</kbd> search <kbd class="kbd">1</kbd>–<kbd class="kbd">4</kbd> views <kbd class="kbd">S</kbd> save</span>
-        <span class="sep">·</span>
-        <span>100% local &amp; offline</span>
+      <!-- My Classic Leagues (populated via Load Squad) -->
+      <div class="live-panel leagues-panel" id="my-leagues-panel" hidden>
+        <div class="lp-head">
+          <h3 class="lp-title">My Leagues</h3>
+          <span class="micro num" id="lg-meta">Synced via FPL ID</span>
+        </div>
+        <div class="lg-body" id="lg-body"></div>
+      </div>
+
+      <!-- Budget-Aware Transfer Suggestions (100% client-side, L5 + FPL rules) -->
+      <div class="live-panel bt-panel" id="budget-transfers-panel" hidden>
+        <div class="lp-head">
+          <h3 class="lp-title">Budget Transfers</h3>
+          <span class="micro num" id="bt-meta">Last 5 GWs · Max 3/Club</span>
+        </div>
+        <div class="bt-controls">
+          <div class="bt-bank-wrap">
+            <label class="bt-bank-lbl" for="bt-bank">Bank (£m)</label>
+            <input type="number" id="bt-bank" class="sqb-input bt-bank-input num" step="0.1" min="0" max="50" value="0.0" inputmode="decimal" aria-label="Bank budget in millions">
+          </div>
+          <div class="seg seg-sm" id="bt-ft" role="group" aria-label="Free transfers">
+            <button type="button" class="seg-btn is-on" data-bt-ft="1" aria-pressed="true">1 FT</button>
+            <button type="button" class="seg-btn" data-bt-ft="2" aria-pressed="false">2 FTs</button>
+          </div>
+          <div class="seg seg-sm" id="bt-filter" role="group" aria-label="Transfer filter">
+            <button type="button" class="seg-btn is-on" data-bt-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="seg-btn" data-bt-filter="upgrade" aria-pressed="false">Upgrade</button>
+            <button type="button" class="seg-btn" data-bt-filter="save" aria-pressed="false">Save Cash</button>
+          </div>
+        </div>
+        <div class="bt-list" id="bt-list"></div>
+      </div>
+
+      <!-- Chip Window Advisor -->
+      <div class="live-panel chip-adv-panel" id="chip-advisor">
+        <div class="lp-head">
+          <h3 class="lp-title">Chip Window Advisor</h3>
+          <span class="micro dim">Optimal upcoming windows in the next 6 GWs</span>
+        </div>
+        <div class="chip-adv-grid" id="chip-adv-grid"></div>
+      </div>
+
+      <!-- D. Interactive What-If Simulator -->
+      <div class="live-panel whatif-panel" id="whatif-panel">
+        <div class="lp-head">
+          <h3 class="lp-title">What-If Simulator</h3>
+          <span class="micro dim">Simulate live points swing &amp; net rank gain vs field</span>
+          <button type="button" class="btn btn-ghost btn-sm whatif-reset" id="wi-reset">Reset Simulation</button>
+        </div>
+        <div class="wi-controls">
+          <select id="wi-player" class="select wi-select" aria-label="Select player to simulate"></select>
+          <div class="wi-btns" id="wi-btns" role="group" aria-label="Simulate events">
+            <button type="button" class="chip" data-wi="goal">+1 Goal</button>
+            <button type="button" class="chip" data-wi="assist">+1 Assist</button>
+            <button type="button" class="chip" data-wi="cs">+CS</button>
+            <button type="button" class="chip" data-wi="bonus">+3 Bonus</button>
+          </div>
+        </div>
+        <div class="wi-out num" id="wi-out">Pick a player and tap an event to simulate live rank impact.</div>
+      </div>
+
+      <!-- D2. GW Match Center (Provisional BPS 3-2-1) -->
+      <div class="live-panel match-panel">
+        <div class="lp-head">
+          <h3 class="lp-title">GW Match Center</h3>
+          <span class="micro" id="mc-meta">Provisional Bonus (3 · 2 · 1)</span>
+        </div>
+        <div class="mc-grid" id="mc-grid"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 7 — PRESS ROOM & CLUB PRESS RELIABILITY -->
+    <section class="scene scene-press" id="scene-6" aria-label="Press Room and Club Press Reliability">
+      <header class="scene-head">
+        <div>
+          <p class="kicker" id="pr-kicker">Bayesian-Calibrated NLP · Brier Score</p>
+          <h2 class="scene-title">Press Room</h2>
+        </div>
+        <div class="pr-head-ctrl">
+          <div class="seg seg-sm" id="pr-filter" role="group" aria-label="Filter press room by club press reliability">
+            <button type="button" class="seg-btn is-on" data-pr-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="seg-btn" data-pr-filter="low" aria-pressed="false">Low Reliability</button>
+            <button type="button" class="seg-btn" data-pr-filter="high" aria-pressed="false">High Reliability</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="pr-layout">
+        <div class="pr-feed-col">
+          <div class="pr-cards" id="pr-cards"></div>
+          <p class="empty pr-empty" id="pr-empty" hidden></p>
+        </div>
+
+        <aside class="live-panel pr-mgr-panel" aria-label="Club press reliability">
+          <div class="lp-head">
+            <h3 class="lp-title">Club Press Reliability</h3>
+            <span class="micro num" id="pr-mgr-meta">20 Clubs · Brier Score</span>
+          </div>
+          <ul class="pr-mgr-list" id="pr-mgr-list"></ul>
+        </aside>
+      </div>
+
+      <footer class="pr-footnote" id="pr-footnote">
+        NLP Claim Classifier + Bayesian Brier Calibration · Auto-updates every GW
       </footer>
-    </div>
+    </section>
 
-    <!-- Loading skeleton -->
-    <div class="skeleton-layer" id="skeleton" aria-hidden="true">
-      <div class="skel skel-rail"></div>
-      <div class="skel skel-dossier"></div>
-      <div class="skel skel-stage"></div>
-    </div>
-    <p class="error-note" id="load-error" role="alert" hidden></p>
+    <p class="load-error" id="load-error" role="alert" hidden></p>
   </main>
 
-  <!-- ===== Shortlist drawer ===== -->
-  <div class="drawer-backdrop" id="drawer-backdrop"></div>
-  <aside class="drawer" id="drawer" aria-hidden="true" aria-labelledby="drawer-title" role="dialog" inert>
-    <div class="drawer-head">
-      <h2 id="drawer-title">Scouting Shortlist</h2>
-      <div class="drawer-actions">
-        <button class="btn-ghost" id="shortlist-export" type="button">Export CSV</button>
-        <button class="icon-btn" id="drawer-close" type="button" aria-label="Close shortlist">✕</button>
+  <!-- Mobile Fixed Bottom Tab Bar -->
+  <nav class="bottom-nav" id="bottom-nav" aria-label="Mobile primary navigation">
+    <button type="button" class="bn-btn is-active" data-go="0" aria-current="true">
+      <svg class="bn-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 19.5c0-3.4 3.1-5.5 7-5.5s7 2.1 7 5.5"/></svg>
+      <span class="bn-lbl">Overview</span>
+    </button>
+    <button type="button" class="bn-btn" data-go="1">
+      <svg class="bn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.8-4.2 4.1 1 5.8L12 16.7l-5.3 2.8 1-5.8-4.2-4.1 5.9-.8z"/></svg>
+      <span class="bn-lbl">Captains</span>
+    </button>
+    <button type="button" class="bn-btn" data-go="2">
+      <svg class="bn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16l5.5-5.5 4 4L20 7.5"/><path d="M15 7.5h5v5"/></svg>
+      <span class="bn-lbl">Market</span>
+    </button>
+    <button type="button" class="bn-btn" data-go="3">
+      <svg class="bn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M7 5l-3 3M7 5l3 3M17 19V5M17 19l-3-3M17 19l3-3"/></svg>
+      <span class="bn-lbl">Compare</span>
+    </button>
+    <button type="button" class="bn-btn" data-go="4">
+      <svg class="bn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+      <span class="bn-lbl">Players</span>
+    </button>
+    <button type="button" class="bn-btn" data-go="5">
+      <svg class="bn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M4 12h16"/><circle cx="12" cy="12" r="2.6"/></svg>
+      <span class="bn-lbl">Squad</span>
+    </button>
+  </nav>
+
+  <!-- Search & Watchlist Dialog -->
+  <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Player search and watchlist" hidden>
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <div class="sheet-tabs" id="sheet-tabs" role="tablist" aria-label="Search dialog sections">
+      <button type="button" class="st-btn is-on" role="tab" data-tab="search" aria-selected="true">Search</button>
+      <button type="button" class="st-btn" role="tab" data-tab="watch" aria-selected="false">Watchlist <span class="badge num" id="wl-count-2">0</span></button>
+      <button type="button" class="sheet-close btn-ghost" id="sheet-close">Close</button>
+    </div>
+    <p class="pick-banner" id="pick-banner" hidden></p>
+
+    <div class="sheet-pane" id="pane-search">
+      <div class="sheet-input-row">
+        <span class="mag" aria-hidden="true"></span>
+        <input type="search" id="sheet-input" autocomplete="off" spellcheck="false" aria-label="Search players" aria-controls="sheet-results"
+               placeholder="Search by name, or 'nailed defender under 5m with easy fixtures'">
+        <span class="pool-count num" id="pool-count">—</span>
       </div>
-    </div>
-    <p class="empty-note" id="shortlist-empty">No saved players yet. Press <kbd class="kbd">S</kbd> or use the Save button on a player dossier.</p>
-    <ul class="shortlist" id="shortlist-list"></ul>
-  </aside>
-
-  <!-- ===== Methodology modal ===== -->
-  <dialog class="method" id="method-dialog" aria-labelledby="method-title">
-    <div class="method-head">
-      <h2 id="method-title">Methodology</h2>
-      <button class="icon-btn" id="method-close" type="button" aria-label="Close methodology">✕</button>
-    </div>
-    <div class="method-body">
-      <h3 class="micro">12-metric tactical fingerprint</h3>
-      <ul>
-        <li><b>Possession &amp; Progression:</b> Passes/90, Pass Completion %, Progressive Passes/90, Progressive Carries/90.</li>
-        <li><b>Attacking &amp; Creation:</b> Non-penalty xG/90, xA/90, Shots/90, Successful Dribbles/90.</li>
-        <li><b>Defending &amp; Spatial:</b> Pressures/90, Tackles + Interceptions/90, average action height (X) and width (Y).</li>
-      </ul>
-      <h3 class="micro">Cosine similarity &amp; Scouting Lab weights</h3>
-      <p>Each metric is standardized (z-score). A twin is the player whose standardized vector has the highest cosine similarity with the target; the match score is that similarity on a 0–100% scale. The Weights popover multiplies every metric of a pillar by 0.5×–2.0× before the cosine is computed, so twins are re-ranked live in your browser.</p>
-      <h3 class="micro">Percentiles</h3>
-      <p>Bars and radar axes show 0–99 percentile ranks against players in the same position group who meet the reliability minutes threshold.</p>
-      <h3 class="micro">PAdj (possession-adjusted defending)</h3>
-      <p><code>PAdj metric = metric × 0.5 / (1 − team possession)</code>, applied to Pressures/90 and Tackles + Interceptions/90. Team possession is the share of possession events across the player's matches, clamped to 25–72% to avoid extreme multipliers. Use the Raw / PAdj toggle to compare players from dominant and defensive sides fairly.</p>
-      <h3 class="micro">18-zone pitch binning</h3>
-      <p>The 120×80 StatsBomb pitch is split into 6 zones along the length and 3 channels across the width. Each zone shows the share of the player's on-ball actions (dead-ball restarts excluded) located there.</p>
-      <h3 class="micro">Small-sample threshold</h3>
-      <p>Players with fewer than 360 minutes are flagged <i>Small Sample</i>: short tournament samples should be treated as indicative.</p>
-      <h3 class="micro">Data</h3>
-      <p>Official StatsBomb Open Data (FIFA World Cup 2018 &amp; 2022, UEFA Euro 2020 &amp; 2024, Copa America 2024, 1. Bundesliga 2023/2024). No ages or birthdates are shown when absent from open data.</p>
-    </div>
-  </dialog>
-
-  <!-- Twin card template (cloned by app.js; filled via textContent only) -->
-  <template id="twin-template">
-    <li class="twin-item">
-      <button class="twin-card" type="button" aria-pressed="false">
-        <span class="twin-rank num"></span>
-        <span class="twin-main">
-          <span class="twin-top">
-            <span class="twin-name"></span>
-            <span class="chip chip-pos twin-pos"></span>
-          </span>
-          <span class="twin-role">
-            <span class="twin-arch"></span>
-            <span class="badge badge-warn twin-small" hidden>Small Sample</span>
-            <span class="twin-gap num"></span>
-          </span>
-          <span class="twin-team micro"></span>
-          <span class="score-bar" role="presentation"><span class="score-fill"></span></span>
-          <span class="drivers"></span>
-        </span>
-        <span class="twin-score num"></span>
-      </button>
-      <button class="twin-swap" type="button" aria-label="Promote twin to target" title="Promote to Target">⇄</button>
-      <div class="tradeoff" hidden>
-        <div class="tradeoff-col tradeoff-up">
-          <h3 class="micro">Upgrades · stronger than target</h3>
-          <ul class="tradeoff-list"></ul>
+      <div class="chips" id="sheet-chips"></div>
+      <div class="filters">
+        <div class="seg seg-sm" id="f-pos" role="group" aria-label="Position filter">
+          <button type="button" class="seg-btn is-on" data-pos="ALL" aria-pressed="true">ALL</button>
+          <button type="button" class="seg-btn" data-pos="GKP" aria-pressed="false">GKP</button>
+          <button type="button" class="seg-btn" data-pos="DEF" aria-pressed="false">DEF</button>
+          <button type="button" class="seg-btn" data-pos="MID" aria-pressed="false">MID</button>
+          <button type="button" class="seg-btn" data-pos="FWD" aria-pressed="false">FWD</button>
         </div>
-        <div class="tradeoff-col tradeoff-down">
-          <h3 class="micro">Trade-offs / risks · weaker</h3>
-          <ul class="tradeoff-list"></ul>
+        <select id="f-club" class="select" aria-label="Club filter">
+          <option value="ALL">All Clubs</option>
+        </select>
+        <div class="qf" id="f-qf" role="group" aria-label="Quick filters">
+          <button type="button" class="qf-chip" data-qf="nailed" aria-pressed="false">Nailed</button>
+          <button type="button" class="qf-chip" data-qf="rotation" aria-pressed="false">Rotation</button>
+          <button type="button" class="qf-chip" data-qf="rising" aria-pressed="false">Risers</button>
+          <button type="button" class="qf-chip" data-qf="diff" aria-pressed="false">Differentials</button>
         </div>
+        <button type="button" class="link-btn" id="f-reset">Reset</button>
       </div>
-    </li>
-  </template>
+      <p class="sheet-tags" id="sheet-tags" hidden></p>
+      <ul class="results" id="sheet-results" role="listbox" aria-label="Search results"></ul>
+      <p class="empty" id="sheet-empty" hidden>No players match your query and filters.</p>
+    </div>
 
-  <!-- Shortlist item template -->
-  <template id="shortlist-template">
-    <li class="sl-item">
-      <div class="sl-head">
-        <button class="sl-open" type="button"><span class="sl-name"></span><span class="chip chip-pos sl-pos"></span></button>
-        <button class="sl-remove icon-btn" type="button" aria-label="Remove from shortlist">✕</button>
+    <div class="sheet-pane" id="pane-watch" hidden>
+      <div class="watch-head">
+        <span class="micro">Saved targets</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="wl-export">Export Watchlist CSV</button>
       </div>
-      <p class="sl-meta micro"></p>
-      <textarea class="sl-note" rows="2" maxlength="400" placeholder="Scouting note…" aria-label="Scouting note"></textarea>
-    </li>
-  </template>
+      <ul class="results" id="wl-list"></ul>
+      <p class="empty" id="wl-empty">No players saved yet. Click + Watchlist or press S on Overview.</p>
+    </div>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span id="toast-msg"></span>
+    <button type="button" class="toast-undo" id="toast-undo">Undo</button>
+  </div>
 </body>
 </html>

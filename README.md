@@ -1,37 +1,54 @@
-# Football Twin
+# FPL Touchline
 
-> **Live Demo:** https://omarabdelrahman19.github.io/football-twin/
+> **Squads, L5 & budget moves**
+> **Live Site:** https://omarabdelrahman19.github.io/football-twin/
 
-Editorial tactical style-fingerprint and player similarity workbench built from official **StatsBomb Open Data** across six modern men's competitions: **FIFA World Cup (2018, 2022)**, **UEFA Euro (2020, 2024)**, **Copa America (2024)**, and **1. Bundesliga (2023/2024)**.
+Zero-framework Fantasy Premier League decision workbench built with pure Vanilla HTML5, CSS3, and ES6 JavaScript, powered by an offline Python pipeline consuming official FPL API endpoints and a hardened Cloudflare Pages read-only squad proxy.
 
-## Key Capabilities
+## Views & Capabilities
 
-- **Position-Aware Twin Engine**: Standardizes 12 per-90 tactical metrics (`StandardScaler`) and computes cosine similarity both **Within Same Position Group** (`CB`, `FB`, `DM/CM`, `AM/W`, `ST`) and across **All Outfield** players, returning the Top 5 Twins with a `0–100%` Match Score, Top 3 **Key Similarity Drivers**, **Avg Percentile Gap**, and **Upgrades vs. Trade-Offs**.
-- **Scouting Lab (Live Weights)**: Adjust **Possession**, **Attacking**, and **Defending** pillar weights (`0.5×–2.0×`) to re-score and FLIP-reorder Twins live in the browser.
-- **Raw & PAdj Defensive Metrics**: Toggle between raw defensive output and possession-adjusted (`PAdj = metric × 0.5 / (1 − team_possession)`) values for Pressures/90 and Tackles + Interceptions/90.
-- **Tactical Archetypes & 3 Pillar Scores**: Rule-based football role labels alongside `0–99` **Possession**, **Attacking**, and **Defending** index scores.
-- **Multi-View Analytical Stage**:
-  - **Scouting Report**: Grouped head-to-head table with `0–99` percentile bars, signed deltas, and bidirectional table ↔ radar axis highlighting.
-  - **Percentile Radar**: Spring-interpolated 12-axis SVG overlay comparing Target vs. Twin.
-  - **18-Zone Pitch Heatmap**: `6 × 3` StatsBomb pitch action-density view (`Target`, `Twin`, or `Side-by-Side`) with interactive zone inspection.
-  - **UMAP Style Universe**: High-DPI HTML5 Canvas 2D cosine UMAP projection with cluster regions, Bezier similarity arcs, collision-free smart labels, cursor-anchored zoom, and `Position` / `Archetype` color modes.
-- **Analyst Workflow**: Instant search (`/`), view shortcuts (`1–4`), `S` to save to a local **Shortlist Drawer** with scouting notes (`localStorage`), **Booth / Paper** theme switcher, `1`-click Twin-to-Target promotion (`⇄`), and formula-safe **CSV Export**.
+- **Overview:** Editorial player spotlight with club-keyed ambient halo, L5 minutes strip, set-piece duties, next-5 fixture difficulty ribbon, opponent defensive vulnerability profile, and recalibrated `Transfer Replacements` (`Similar` / `Cheaper`).
+- **Captains:** Projected xP rankings, differential picks (`<15%` TSB), positional `Fixture Targets`, and `5-GW Outlook` rotation pairs.
+- **Market:** Live transfer momentum (`Price Change Watch` risers/fallers), watchlist/squad price alerts, and a 20-club 6-GW `Fixture Difficulty Ticker` with DGW/BGW flags.
+- **Compare:** Side-by-side head-to-head radar overlay, metric tug-of-war bars, and quick comparison presets.
+- **Players:** Full sortable player database, Per-90 percentile telemetry bars, attribute radar, and interactive 2D/isometric UMAP/PCA position map (`web/viz.js`).
+- **My Squad & EO:** Read-only FPL Team ID import (`Load Squad`), real-grass tactical pitch + `B1–B4` bench strip, auto-sub evaluation, **Best XI** independent `40/35/25` optimizer (`40%` L5 & Minutes / `35%` Fixture Ease / `25%` Projection), **Budget Transfers** (`1 FT` / `2 FTs`, integer-tenths budget math, 3-per-club cap), **My Leagues** classic standings, `Top 5 Threats` (unowned players only), `Chip Window Advisor`, `What-If Simulator`, and `GW Match Center`.
+- **Press Room:** Offline TF-IDF + Logistic Regression NLP claim classifier paired with neutral Bayesian Beta-Binomial Brier Score calibration across all live clubs (`pipeline/press_model.py`).
 
-## Analyst Methodology
+## Architecture
 
-- **Position Buckets**: Outfield players are assigned by minutes played to five scouting roles (`CB`, `FB`, `DM/CM`, `AM/W`, `ST`). Goalkeepers (`GK`) and period-5 penalty shootouts are excluded.
-- **12-Metric Per-90 Tactical Fingerprint**:
-  1. *Possession & Progression*: Passes/90, Pass Completion %, Progressive Passes/90, Progressive Carries/90.
-  2. *Attacking & Creation*: Non-penalty xG (npxG)/90, xA/90, Shots/90, Successful Dribbles/90.
-  3. *Defending & Spatial*: Pressures/90, Tackles + Interceptions/90, Avg Action Height (X), Width (Avg Y).
-- **Reliability**: Default baseline threshold is `270+` minutes (configurable in Filters), with players under `360` minutes flagged as *Small Sample*.
+- **`web/`** — Static frontend (`index.html`, `styles.css`, `app.js`, `viz.js`, `fpl_search.js`) with **Editorial Light / Dark** modes, FLIP pitch animations, rolling scoreboard odometers, sliding nav indicator, and `prefers-reduced-motion` support.
+- **`web/data/`** — Prebuilt static snapshots (`fpl_live.json` and bounded `press_history.json` capped at `512 KB` / `400` records).
+- **`pipeline/`** — Offline data builder (`build_fpl_data.py`) and Press Room ML engine (`press_model.py`), fetching strictly from official `fantasy.premierleague.com` HTTPS JSON endpoints via stdlib `urllib` and writing atomically (`os.replace`).
+- **`cloudflare_pages_proxy/`** — Read-only Cloudflare Pages `_worker.js` proxy for `/api/squad` with strict `ALLOWED_ORIGINS`, `Sec-Fetch-Mode: cors`, integer `id`/`gw` validation, `redirect: "error"`, exact `application/json` MIME check, `ReadableStream` byte caps, `private, no-store` cache headers, and full PII stripping.
+- **`.github/workflows/`** — SHA-pinned GitHub Actions for Pages deployment (`pages.yml`) and 6-hourly data refreshes (`update-data.yml`) that chain a Pages redeploy when `web/data/` changes.
 
-## Quick Local Preview
+## Local Preview & Data Refresh
 
-The frontend (`web/`) is 100% static HTML/CSS/JS with a prebuilt `web/data/players_scouting.json`, so you can serve `web/` with any static HTTP server (e.g. `python -m http.server 8000 --bind 127.0.0.1 --directory web`). To regenerate the dataset from scratch, install `requirements.txt` and run the scripts in `pipeline/` in order (`fetch_data.py` → `build_profiles.py` → `compute_twins.py`).
+Serve the static `web/` directory locally:
+
+```bash
+python -m http.server 8001 --bind 127.0.0.1 --directory web
+```
+
+Regenerate `web/data/fpl_live.json` and migrate/update `web/data/press_history.json`:
+
+```bash
+pip install -r requirements.txt
+python pipeline/build_fpl_data.py
+```
 
 ## Security & Privacy Guarantees
 
-- **Official Data & Minimal Python Stack**: Fetches exclusively via `statsbombpy` from official StatsBomb Open Data, using 5 pinned PyPI dependencies (`statsbombpy`, `pandas`, `numpy`, `scikit-learn`, `umap-learn`).
-- **Zero External Front-End Dependencies**: Pure Vanilla HTML5, CSS3, and ES6 JavaScript—no Node.js, no npm, no CDN scripts/fonts, and no analytics or trackers.
-- **Hardened Browser Surface**: Enforces a strict Content Security Policy (`default-src 'self'`), renders all dynamic UI strictly via `textContent`, `createElement`, and `createElementNS` (zero `innerHTML`), and sanitizes CSV exports against formula injection (`=`, `+`, `-`, `@`).
+- **Zero External Front-End Dependencies:** No Node.js, npm, CDN scripts, or external fonts; local CSS3 only with zero `backdrop-filter`, zero `data:` URIs, and zero infinite animations.
+- **Strict Browser Hardening:** Enforced `<meta http-equiv="Content-Security-Policy">` (`default-src 'none'`, `script-src 'self'`, `style-src 'self'`, `connect-src 'self' https://fpl-squad-sync-v9r2.pages.dev`, `img-src 'self' https://resources.premierleague.com`, `object-src 'none'`, `base-uri 'none'`, `form-action 'none'`) and `<meta name="referrer" content="no-referrer">`.
+- **Zero-Trust DOM Rendering:** All dynamic strings render strictly via `document.createElement`, `createElementNS`, and `textContent` (zero `innerHTML`/`eval`/inline `style="..."`).
+- **Edge Boundary Note:** Client-side guards protect the browser tab; distributed rate limiting, volumetric DDoS mitigation, and WAF rules must be configured in the Cloudflare Dashboard for the deployed proxy.
+
+## Release & Pre-Push Checklist
+
+1. **Refresh static snapshots locally:** Run `python pipeline/build_fpl_data.py` before committing so `web/data/fpl_live.json` (`meta.app: "FPL Touchline"`) and `web/data/press_history.json` drop any pre-refactor `"manager"` keys.
+2. **Verify Git hygiene:** Run `git status --short` and check that `.env`, `.env.*`, `.dev.vars`, `.wrangler/`, and `*.pem`/`*.key` are untracked and absent from commit history.
+3. **Deploy proxy manually:** Upload `cloudflare_pages_proxy/_worker.js` and `cloudflare_pages_proxy/robots.txt` to Cloudflare Pages (`fpl-squad-sync-v9r2.pages.dev`) via Direct Upload (zero CI tokens).
+4. **Apply Cloudflare Edge rules:** Follow [docs/cloudflare-edge-checklist.md](docs/cloudflare-edge-checklist.md) for distributed Rate Limiting, WAF origin/method rules, Bot Fight Mode, `private, no-store` cache guard, and optional frontend framing headers.
+5. **Verify live assets:** After pushing to `main` and deploying GitHub Pages, hard-refresh (`Ctrl + Shift + R`) to verify `?v=15` assets, Dark/Light bench badge contrast, `Best XI` (`40/35/25`), and `Load Squad`.
