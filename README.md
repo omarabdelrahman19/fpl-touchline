@@ -1,7 +1,7 @@
 # FPL Touchline
 
 > **Squads, L5 & budget moves**
-> **Live Site:** https://omarabdelrahman19.github.io/football-twin/
+> **Live Site:** (https://omarabdelrahman19.github.io/fpl-touchline/)
 
 Zero-framework Fantasy Premier League decision workbench built with pure Vanilla HTML5, CSS3, and ES6 JavaScript, powered by an offline Python pipeline consuming official FPL API endpoints and a hardened Cloudflare Pages read-only squad proxy.
 
